@@ -15,8 +15,9 @@ import { Ball } from "./activities/Ball";
 import { Character } from "./activities/human/Character";
 import { TelevisionObject } from "./activities/TelevisionObject";
 
-import { WordleImmersion } from "./activities/immersive/WordleImmersion";
+import { GunnerImmersion } from "./activities/immersive/GunnerImmersion";
 import { SnakeImmersion } from "./activities/immersive/SnakeImmersion";
+import { WordleImmersion } from "./activities/immersive/WordleImmersion";
 
 /**
  * Site
@@ -44,6 +45,7 @@ export const Site = () => {
   const [ janzenExists, setJanzenExists ] = useState(false);
   const [ wordleExists, setWordleExists ] = useState(false);
   const [ snakeExists, setSnakeExists ] = useState(false);
+  const [ chickenExists, setGunnerExists ] = useState(false);
   const activityController = {
     status,
     setStatus,
@@ -51,19 +53,20 @@ export const Site = () => {
     setJanzenExists,
     setTelevisionExists,
     setWordleExists,
-    setSnakeExists
+    setSnakeExists,
+    setGunnerExists
   };
 
   // Function update safe area colour upon entering immersive activity
   useEffect(() => {
-    if (wordleExists || snakeExists) {
+    if (wordleExists || snakeExists || chickenExists) {
       blendSafeAreaColour();
       document.body.style.overflow = "hidden"; // stops scrolling
     } else {
       updateSafeAreaColour();
       document.body.style.overflow = "";
     }
-  }, [wordleExists, snakeExists]);
+  }, [wordleExists, snakeExists, chickenExists]);
 
   // Function to leave all activities
   const leaveActivities = () => {
@@ -72,6 +75,7 @@ export const Site = () => {
     setTelevisionExists(false);
     setWordleExists(false);
     setSnakeExists(false);
+    setGunnerExists(false);
     setStatus("none");
   };
 
@@ -184,6 +188,11 @@ export const Site = () => {
         leaveActivities={leaveActivities}
       />}
       {snakeExists && <SnakeImmersion
+        mobileMode={mobileMode}
+        darkMode={colourTheme === "dark"} 
+        leaveActivities={leaveActivities}
+      />}
+      {chickenExists && <GunnerImmersion
         mobileMode={mobileMode}
         darkMode={colourTheme === "dark"} 
         leaveActivities={leaveActivities}

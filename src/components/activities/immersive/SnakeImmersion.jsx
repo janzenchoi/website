@@ -159,18 +159,52 @@ const getDeathCtx = () => {
   compressor.connect(deathCtx.destination);
   return deathCtx;
 };
+// decodeAudioData with both the promise and the callback form, so older Safari versions work too.
+const decodeAudio = (ctx, data) =>
+  new Promise((resolve, reject) => {
+    const p = ctx.decodeAudioData(data, resolve, reject);
+    if (p && p.catch) p.catch(reject);
+  });
+const sfxBuffers = new Map(); // src -> decoded AudioBuffer, for every sound effect.
 const loadDeathBuffers = () => {
   if (deathBuffersRequested) return;
   const ctx = getDeathCtx();
   if (!ctx) return;
   deathBuffersRequested = true;
-  DEATH_POOL.forEach((src) => {
+  [...new Set([...DEATH_POOL, ...ALL_SOUND_SRCS])].forEach((src) => {
     fetch(src)
       .then((res) => res.arrayBuffer())
-      .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => deathBuffers.push(buffer))
+      .then((data) => decodeAudio(ctx, data))
+      .then((buffer) => {
+        sfxBuffers.set(src, buffer);
+        if (DEATH_POOL.includes(src)) deathBuffers.push(buffer);
+      })
       .catch(() => {});
   });
+};
+
+// Mobile browsers keep the AudioContext suspended until it is resumed inside a real user gesture
+// (tap / click / key). This is called from gesture listeners, and again whenever the context
+// is found suspended (iOS also re-suspends it after the tab is backgrounded or a call comes in).
+let audioPrimed = false;
+const unlockAudio = () => {
+  try {
+    // iOS 16.4+: play through the media channel so the silent switch does not mute Web Audio.
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+  } catch {
+    /* unsupported */
+  }
+  const ctx = getDeathCtx();
+  if (!ctx) return;
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  if (!audioPrimed) {
+    // Playing one silent sample inside the gesture fully unlocks audio on older iOS.
+    const silent = ctx.createBufferSource();
+    silent.buffer = ctx.createBuffer(1, 1, 22050);
+    silent.connect(ctx.destination);
+    silent.start(0);
+    audioPrimed = true;
+  }
 };
 
 /* =====================================
@@ -415,8 +449,28 @@ const playSfx = (name, onEnd) => {
     return;
   }
 
+  const volume = name === "success" ? SUCCESS_SFX_VOLUME : name === "up" ? UP_SFX_VOLUME : SFX_VOLUME;
+
+  // Preferred path: Web Audio. Unlike new Audio().play(), it keeps working on mobile once the
+  // context has been unlocked by any earlier tap.
+  const ctx = getDeathCtx();
+  const buffer = sfxBuffers.get(src);
+  if (ctx && buffer) {
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    if (onEnd) source.onended = onEnd;
+    source.start(0);
+    return;
+  }
+
+  // Fallback while the sounds are still decoding (or if Web Audio is missing).
   const audio = new Audio(src);
-  audio.volume = name === "success" ? SUCCESS_SFX_VOLUME : name === "up" ? UP_SFX_VOLUME : SFX_VOLUME;
+  audio.volume = volume;
   if (onEnd) audio.addEventListener("ended", onEnd, { once: true });
   audio.play().catch(() => {});
 };
@@ -1790,11 +1844,20 @@ const SnakeGame = ({ mobileMode, darkMode, leaveActivities }) => {
       img.src = src;
     });
     loadDeathBuffers();
-    ALL_SOUND_SRCS.forEach((src) => {
-      const audio = new Audio();
-      audio.preload = "auto";
-      audio.src = src;
-    });
+
+    // Unlock audio on the first tap / key press (and re-unlock if the browser suspends it again).
+    const events = ["pointerdown", "touchend", "click", "keydown"];
+    events.forEach((ev) => window.addEventListener(ev, unlockAudio, { passive: true }));
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && deathCtx && deathCtx.state !== "running") {
+        deathCtx.resume().catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, unlockAudio));
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   // Move the snake one cell every tickMs.
@@ -2958,6 +3021,7 @@ const SnakeGame = ({ mobileMode, darkMode, leaveActivities }) => {
   const toggleSound = () => {
     const next = !soundOnRef.current;
     soundOnRef.current = next;
+    if (next) unlockAudio(); // Inside the tap, so mobile browsers allow audio from now on.
     if (!next) stopDeathSounds();
     setSoundOn(next);
   };
