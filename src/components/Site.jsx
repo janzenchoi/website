@@ -19,6 +19,56 @@ import { GunnerImmersion } from "./activities/immersive/GunnerImmersion";
 import { SnakeImmersion } from "./activities/immersive/SnakeImmersion";
 import { WordleImmersion } from "./activities/immersive/WordleImmersion";
 
+// Round red button used for the activity controls
+const RoundButton = ({ left, onClick, label, path }) => {
+  const buttonStyle = {
+    position: "fixed",
+    bottom: "calc(env(safe-area-inset-bottom, 0px) + 10px)",
+    left,
+    width: "40px",
+    height: "40px",
+    padding: 0,
+    boxSizing: "border-box",
+    lineHeight: 0,
+    borderRadius: "50%",
+    border: "2px solid var(--red-1)",
+    backgroundColor: "var(--colour-0)",
+    cursor: "pointer",
+    zIndex: 2000, // above the ball, Janzen and television (1000)
+  };
+
+  return <button
+    type="button"
+    style={buttonStyle}
+    onClick={onClick}
+    aria-label={label}
+  >
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        display: "block",
+        margin: 0,
+      }}
+    >
+      <path
+        d={path}
+        stroke="var(--red-1)"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  </button>;
+};
+
 /**
  * Site
  * @returns site object
@@ -46,6 +96,7 @@ export const Site = () => {
   const [ wordleExists, setWordleExists ] = useState(false);
   const [ snakeExists, setSnakeExists ] = useState(false);
   const [ chickenExists, setGunnerExists ] = useState(false);
+  const [ respawnCount, setRespawnCount ] = useState(0); // changing this remounts the objects
   const activityController = {
     status,
     setStatus,
@@ -79,6 +130,11 @@ export const Site = () => {
     setStatus("none");
   };
 
+  // Function to delete and recreate the ball, Janzen or television
+  const respawnObjects = () => {
+    setRespawnCount(count => count + 1);
+  };
+
   // Define style for site
   const siteStyle = {
     backgroundColor: "var(--colour-0)",
@@ -100,56 +156,8 @@ export const Site = () => {
     return <img style={janzenFgStyle} src={fg_image} alt={"Janzen as a French girl"}/>;
   };
 
-  // Close button shown while the ball, Janzen or television exists
-  const CloseButton = () => {
-    const closeButtonStyle = {
-      position: "fixed",
-      bottom: "calc(env(safe-area-inset-bottom, 0px) + 10px)",
-      left: "10px",
-      width: "40px",
-      height: "40px",
-      padding: 0,
-      boxSizing: "border-box",
-      lineHeight: 0,
-      borderRadius: "50%",
-      border: "2px solid var(--red-1)",
-      backgroundColor: "var(--colour-0)",
-      cursor: "pointer",
-      zIndex: 2000, // above the ball, Janzen and television (1000)
-    };
-
-    return <button
-      type="button"
-      style={closeButtonStyle}
-      onClick={leaveActivities}
-      aria-label="Close activities"
-    >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 18 18"
-        fill="none"
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          top: "50%",
-          left: "50%",
-          transform: "translate(-50%, -50%)",
-          display: "block",
-          margin: 0,
-        }}
-      >
-        <path
-          d="M3 3 L15 15 M15 3 L3 15"
-          stroke="var(--red-1)"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-      </svg>
-    </button>;
-  };
-
-  const showCloseButton = ballExists || janzenExists || televisionExists;
+  // Close and respawn buttons shown while the ball, Janzen or television exists
+  const showObjectButtons = ballExists || janzenExists || televisionExists;
 
   // Returns the site
   return <div style={siteStyle}>
@@ -171,14 +179,17 @@ export const Site = () => {
       </div>
       <Footer/>
       {ballExists && <Ball
+        key={`ball-${respawnCount}`}
         mobileMode={mobileMode}
         darkMode={colourTheme === "dark"}
         />}
       {janzenExists && <Character
+        key={`janzen-${respawnCount}`}
         mobileMode={mobileMode}
         darkMode={colourTheme === "dark"}
         />}
       {televisionExists && <TelevisionObject
+        key={`television-${respawnCount}`}
         mobileMode={mobileMode}
         darkMode={colourTheme === "dark"}
         />}
@@ -197,7 +208,20 @@ export const Site = () => {
         darkMode={colourTheme === "dark"} 
         leaveActivities={leaveActivities}
       />}
-      {showCloseButton && <CloseButton/>}
+      {showObjectButtons && <>
+        <RoundButton
+          left="10px"
+          onClick={leaveActivities}
+          label="Close activities"
+          path="M3 3 L15 15 M15 3 L3 15"
+        />
+        <RoundButton
+          left="60px"
+          onClick={respawnObjects}
+          label="Respawn object"
+          path="M15 9 A6 6 0 1 1 13.24 4.76 M13.5 1.5 V5 H10"
+        />
+      </>}
     </HashRouter>
   </div>
 }
