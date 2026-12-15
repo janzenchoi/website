@@ -20,11 +20,12 @@ import { SnakeImmersion } from "./activities/immersive/SnakeImmersion";
 import { WordleImmersion } from "./activities/immersive/WordleImmersion";
 
 // Round red button used for the activity controls
-const RoundButton = ({ left, onClick, label, path }) => {
+const RoundButton = ({ left, right, onClick, label, path }) => {
   const buttonStyle = {
     position: "fixed",
     bottom: "calc(env(safe-area-inset-bottom, 0px) + 10px)",
     left,
+    right,
     width: "40px",
     height: "40px",
     padding: 0,
@@ -216,7 +217,7 @@ export const Site = () => {
           path="M3 3 L15 15 M15 3 L3 15"
         />
         <RoundButton
-          left="60px"
+          right="10px"
           onClick={respawnObjects}
           label="Respawn object"
           path="M15 9 A6 6 0 1 1 13.24 4.76 M13.5 1.5 V5 H10"
